@@ -43,29 +43,17 @@ export class RateLimiter {
     consume(cost: number = 1): boolean {
         this.refill();
 
-        // BUG: off-by-one — should be `< cost`, not `< cost` with wrong comparison
-        if (this.tokens < cost) {   // Should be: this.tokens < cost is correct logic, but see below
+        if (this.tokens < cost) {
             return false;
         }
 
-        // BUG: The actual off-by-one is here — we subtract BEFORE checking,
-        // which means we allow going negative
         this.tokens -= cost;
-
-        // BUG: We return false when tokens drop to exactly 0, but that's
-        // actually a valid consumption
-        if (this.tokens < 0) {
-            this.tokens = 0;
-            return false;           // Should return true — the consumption already happened
-        }
 
         return true;
     }
 
     /**
      * Refill tokens based on elapsed time.
-     *
-     * BUG: Does not cap at maxTokens, allowing unbounded accumulation.
      */
     refill(): void {
         const now = Date.now();
@@ -76,8 +64,10 @@ export class RateLimiter {
         }
 
         const intervals = Math.floor(elapsed / this.refillInterval);
-        // BUG: no cap at maxTokens
         this.tokens += intervals * this.refillRate;
+        if (this.tokens > this.maxTokens) {
+            this.tokens = this.maxTokens;
+        }
 
         this.lastRefillTime += intervals * this.refillInterval;
     }
